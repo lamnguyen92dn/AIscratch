@@ -1,0 +1,97 @@
+repos:
+  # Python formatting
+  - repo: https://github.com/psf/black
+    rev: 23.11.0
+    hooks:
+      - id: black
+        language_version: python3.10
+        files: ^backend/
+
+  # Python import sorting
+  - repo: https://github.com/PyCQA/isort
+    rev: 5.12.0
+    hooks:
+      - id: isort
+        files: ^backend/
+        args: ["--profile", "black"]
+
+  # Python linting
+  - repo: https://github.com/PyCQA/pylint
+    rev: v3.0.2
+    hooks:
+      - id: pylint
+        files: ^backend/
+        args: ["--rcfile=backend/.pylintrc"]
+        additional_dependencies: [
+          fastapi,
+          pydantic,
+          torch,
+        ]
+
+  # Python type checking
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.7.1
+    hooks:
+      - id: mypy
+        files: ^backend/
+        args: ["--config-file=backend/pyproject.toml"]
+        additional_dependencies: [
+          types-redis,
+          types-requests,
+        ]
+
+  # Python tests
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest
+        entry: bash -c 'cd backend && pytest tests/'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [commit]
+
+  # Frontend linting
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint
+        entry: bash -c 'cd frontend && npm run lint'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [commit]
+
+  # Frontend formatting
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier
+        entry: bash -c 'cd frontend && npm run format:check'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [commit]
+
+  # Frontend tests
+  - repo: local
+    hooks:
+      - id: vitest
+        name: vitest
+        entry: bash -c 'cd frontend && npm run test -- --run'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [commit]
+
+  # General hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ['--maxkb=10000']
+      - id: check-merge-conflict
+      - id: detect-private-key
