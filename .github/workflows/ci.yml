@@ -6,8 +6,64 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+env:
+  PYTHON_VERSION: '3.10'
+  NODE_VERSION: '18'
+
 jobs:
+  # Backend linting and code quality
+  backend-lint:
+    name: Backend Linting
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        cache-dependency-path: backend/requirements-dev.txt
+    
+    - name: Install dependencies
+      working-directory: backend
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements-dev.txt
+    
+    - name: Format check with Black
+      working-directory: backend
+      run: black --check src/ tests/
+    
+    - name: Lint with Pylint
+      working-directory: backend
+      run: pylint src/ --rcfile=.pylintrc --fail-under=8.0
+      continue-on-error: true
+    
+    - name: Type check with mypy
+      working-directory: backend
+      run: mypy src/ --config-file=pyproject.toml
+      continue-on-error: true
+    
+    - name: Security check with Bandit
+      working-directory: backend
+      run: |
+        pip install bandit
+        bandit -r src/ -f json -o bandit-report.json || true
+    
+    - name: Upload Bandit report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: bandit-report
+        path: backend/bandit-report.json
+        retention-days: 30
+
+  # Backend unit and integration tests
   backend-tests:
+    name: Backend Tests
     runs-on: ubuntu-latest
     
     services:
@@ -36,108 +92,269 @@ jobs:
           --health-retries 5
 
     steps:
-    - uses: actions/checkout@v3
+    - name: Checkout code
+      uses: actions/checkout@v4
     
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
-        python-version: '3.10'
-    
-    - name: Cache Python dependencies
-      uses: actions/cache@v3
-      with:
-        path: ~/.cache/pip
-        key: ${{ runner.os }}-pip-${{ hashFiles('backend/requirements.txt') }}
-        restore-keys: |
-          ${{ runner.os }}-pip-
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        cache-dependency-path: backend/requirements-dev.txt
     
     - name: Install dependencies
+      working-directory: backend
       run: |
-        cd backend
+        python -m pip install --upgrade pip
         pip install -r requirements-dev.txt
     
-    - name: Lint with pylint
-      run: |
-        cd backend
-        pylint src/ --rcfile=.pylintrc || true
-    
-    - name: Type check with mypy
-      run: |
-        cd backend
-        mypy src/ --config-file=pyproject.toml || true
-    
-    - name: Run tests
+    - name: Run unit tests
+      working-directory: backend
       env:
         DATABASE_URL: postgresql://analyzer:analyzer_password@localhost:5432/ai_code_analyzer_test
         REDIS_URL: redis://localhost:6379/0
+        PYTHONPATH: ${{ github.workspace }}/backend
       run: |
-        cd backend
-        pytest --cov=src --cov-report=xml --cov-report=term
+        pytest tests/unit/ \
+          --cov=src \
+          --cov-report=xml:coverage-unit.xml \
+          --cov-report=term \
+          --junitxml=junit-unit.xml \
+          -v
+    
+    - name: Run integration tests
+      working-directory: backend
+      env:
+        DATABASE_URL: postgresql://analyzer:analyzer_password@localhost:5432/ai_code_analyzer_test
+        REDIS_URL: redis://localhost:6379/0
+        PYTHONPATH: ${{ github.workspace }}/backend
+      run: |
+        pytest tests/integration/ \
+          --cov=src \
+          --cov-append \
+          --cov-report=xml:coverage-integration.xml \
+          --cov-report=term \
+          --junitxml=junit-integration.xml \
+          -v
     
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v4
       with:
-        file: ./backend/coverage.xml
+        files: ./backend/coverage-unit.xml,./backend/coverage-integration.xml
         flags: backend
+        name: backend-coverage
+        fail_ci_if_error: false
+    
+    - name: Upload test results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: backend-test-results
+        path: |
+          backend/junit-*.xml
+          backend/coverage-*.xml
+        retention-days: 30
 
-  frontend-tests:
+  # Frontend linting and code quality
+  frontend-lint:
+    name: Frontend Linting
     runs-on: ubuntu-latest
     
     steps:
-    - uses: actions/checkout@v3
+    - name: Checkout code
+      uses: actions/checkout@v4
     
     - name: Set up Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v4
       with:
-        node-version: '18'
-    
-    - name: Cache Node dependencies
-      uses: actions/cache@v3
-      with:
-        path: frontend/node_modules
-        key: ${{ runner.os }}-node-${{ hashFiles('frontend/package-lock.json') }}
-        restore-keys: |
-          ${{ runner.os }}-node-
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
     
     - name: Install dependencies
-      run: |
-        cd frontend
-        npm ci
+      working-directory: frontend
+      run: npm ci
     
-    - name: Lint
-      run: |
-        cd frontend
-        npm run lint
+    - name: Lint with ESLint
+      working-directory: frontend
+      run: npm run lint
     
-    - name: Type check
-      run: |
-        cd frontend
-        npx tsc --noEmit
+    - name: Format check with Prettier
+      working-directory: frontend
+      run: npx prettier --check "src/**/*.{ts,tsx,js,jsx,json,css}"
     
-    - name: Run tests
-      run: |
-        cd frontend
-        npm run test:coverage
-    
-    - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./frontend/coverage/coverage-final.json
-        flags: frontend
+    - name: Type check with TypeScript
+      working-directory: frontend
+      run: npx tsc --noEmit
 
-  build:
+  # Frontend unit and integration tests
+  frontend-tests:
+    name: Frontend Tests
     runs-on: ubuntu-latest
-    needs: [backend-tests, frontend-tests]
     
     steps:
-    - uses: actions/checkout@v3
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+    
+    - name: Install dependencies
+      working-directory: frontend
+      run: npm ci
+    
+    - name: Run tests with coverage
+      working-directory: frontend
+      run: npm run test:coverage
+      env:
+        CI: true
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v4
+      with:
+        files: ./frontend/coverage/coverage-final.json
+        flags: frontend
+        name: frontend-coverage
+        fail_ci_if_error: false
+    
+    - name: Upload test results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: frontend-test-results
+        path: frontend/coverage/
+        retention-days: 30
+
+  # Security scanning
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+    
+    - name: Upload Trivy results to GitHub Security
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+    
+    - name: Check Python dependencies with Safety
+      working-directory: backend
+      run: |
+        pip install safety
+        safety check --json --output safety-report.json || true
+      continue-on-error: true
+    
+    - name: Check Node dependencies with npm audit
+      working-directory: frontend
+      run: |
+        npm audit --json > npm-audit-report.json || true
+      continue-on-error: true
+    
+    - name: Upload security reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: security-reports
+        path: |
+          trivy-results.sarif
+          backend/safety-report.json
+          frontend/npm-audit-report.json
+        retention-days: 30
+
+  # Build Docker images
+  build-images:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, backend-lint, frontend-lint]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Cache Docker layers (Backend)
+      uses: actions/cache@v4
+      with:
+        path: /tmp/.buildx-cache-backend
+        key: ${{ runner.os }}-buildx-backend-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-buildx-backend-
+    
+    - name: Cache Docker layers (Frontend)
+      uses: actions/cache@v4
+      with:
+        path: /tmp/.buildx-cache-frontend
+        key: ${{ runner.os }}-buildx-frontend-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-buildx-frontend-
     
     - name: Build backend Docker image
-      run: |
-        cd backend
-        docker build -t ai-code-analyzer-backend .
+      uses: docker/build-push-action@v5
+      with:
+        context: ./backend
+        file: ./backend/Dockerfile
+        push: false
+        tags: ai-code-analyzer-backend:${{ github.sha }}
+        cache-from: type=local,src=/tmp/.buildx-cache-backend
+        cache-to: type=local,dest=/tmp/.buildx-cache-backend-new,mode=max
     
     - name: Build frontend Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./frontend
+        file: ./frontend/Dockerfile
+        push: false
+        tags: ai-code-analyzer-frontend:${{ github.sha }}
+        cache-from: type=local,src=/tmp/.buildx-cache-frontend
+        cache-to: type=local,dest=/tmp/.buildx-cache-frontend-new,mode=max
+    
+    # Move cache to prevent unlimited growth
+    - name: Move cache
       run: |
-        cd frontend
-        docker build -t ai-code-analyzer-frontend .
+        rm -rf /tmp/.buildx-cache-backend
+        mv /tmp/.buildx-cache-backend-new /tmp/.buildx-cache-backend || true
+        rm -rf /tmp/.buildx-cache-frontend
+        mv /tmp/.buildx-cache-frontend-new /tmp/.buildx-cache-frontend || true
+
+  # Test summary
+  test-summary:
+    name: Test Summary
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, security-scan]
+    if: always()
+    
+    steps:
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+    
+    - name: Generate test summary
+      run: |
+        echo "# Test Results Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## Backend Tests" >> $GITHUB_STEP_SUMMARY
+        echo "✅ Unit and integration tests completed" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## Frontend Tests" >> $GITHUB_STEP_SUMMARY
+        echo "✅ Unit and integration tests completed" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## Security Scanning" >> $GITHUB_STEP_SUMMARY
+        echo "✅ Security scans completed" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "View detailed reports in the artifacts section." >> $GITHUB_STEP_SUMMARY

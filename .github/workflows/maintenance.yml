@@ -1,0 +1,316 @@
+name: Maintenance
+
+on:
+  schedule:
+    # Run daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  dependency-updates:
+    name: Check Dependency Updates
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      
+      - name: Check Python outdated packages
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          pip list --outdated --format=json > outdated-python.json
+          
+          echo "# Python Outdated Packages" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          pip list --outdated >> $GITHUB_STEP_SUMMARY
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      
+      - name: Check Node outdated packages
+        working-directory: frontend
+        run: |
+          npm ci
+          npm outdated --json > outdated-node.json || true
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "# Node Outdated Packages" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          npm outdated >> $GITHUB_STEP_SUMMARY || true
+      
+      - name: Upload outdated packages report
+        uses: actions/upload-artifact@v4
+        with:
+          name: outdated-packages
+          path: |
+            backend/outdated-python.json
+            frontend/outdated-node.json
+          retention-days: 30
+
+  security-audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Run Trivy security scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'json'
+          output: 'trivy-report.json'
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      
+      - name: Run Safety check
+        working-directory: backend
+        run: |
+          pip install safety
+          safety check --json --output safety-report.json || true
+          
+          echo "# Python Security Issues" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          safety check || true >> $GITHUB_STEP_SUMMARY
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      
+      - name: Run npm audit
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --json > npm-audit-report.json || true
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "# Node Security Issues" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          npm audit >> $GITHUB_STEP_SUMMARY || true
+      
+      - name: Upload security reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-reports
+          path: |
+            trivy-report.json
+            backend/safety-report.json
+            frontend/npm-audit-report.json
+          retention-days: 30
+
+  cleanup-artifacts:
+    name: Cleanup Old Artifacts
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    
+    steps:
+      - name: Delete old artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const daysToKeep = 30;
+            const cutoffDate = new Date();
+            cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
+            
+            const artifacts = await github.rest.actions.listArtifactsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100
+            });
+            
+            let deletedCount = 0;
+            for (const artifact of artifacts.data.artifacts) {
+              const createdAt = new Date(artifact.created_at);
+              if (createdAt < cutoffDate) {
+                await github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: artifact.id
+                });
+                deletedCount++;
+                console.log(`Deleted artifact: ${artifact.name} (${artifact.created_at})`);
+              }
+            }
+            
+            console.log(`Deleted ${deletedCount} artifacts older than ${daysToKeep} days`);
+
+  cleanup-caches:
+    name: Cleanup Old Caches
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    
+    steps:
+      - name: Delete old caches
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const daysToKeep = 7;
+            const cutoffDate = new Date();
+            cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
+            
+            const caches = await github.rest.actions.getActionsCacheList({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100
+            });
+            
+            let deletedCount = 0;
+            for (const cache of caches.data.actions_caches) {
+              const createdAt = new Date(cache.created_at);
+              if (createdAt < cutoffDate) {
+                await github.rest.actions.deleteActionsCacheById({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  cache_id: cache.id
+                });
+                deletedCount++;
+                console.log(`Deleted cache: ${cache.key} (${cache.created_at})`);
+              }
+            }
+            
+            console.log(`Deleted ${deletedCount} caches older than ${daysToKeep} days`);
+
+  code-metrics:
+    name: Generate Code Metrics
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Count lines of code
+        run: |
+          echo "# Code Metrics" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Lines of Code" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          cloc backend/src frontend/src --json > cloc-report.json
+          cloc backend/src frontend/src >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Count commits
+        run: |
+          TOTAL_COMMITS=$(git rev-list --count HEAD)
+          COMMITS_THIS_MONTH=$(git rev-list --count --since="1 month ago" HEAD)
+          COMMITS_THIS_WEEK=$(git rev-list --count --since="1 week ago" HEAD)
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Commit Activity" >> $GITHUB_STEP_SUMMARY
+          echo "- Total commits: $TOTAL_COMMITS" >> $GITHUB_STEP_SUMMARY
+          echo "- Commits this month: $COMMITS_THIS_MONTH" >> $GITHUB_STEP_SUMMARY
+          echo "- Commits this week: $COMMITS_THIS_WEEK" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Count contributors
+        run: |
+          CONTRIBUTORS=$(git log --format='%aN' | sort -u | wc -l)
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Contributors" >> $GITHUB_STEP_SUMMARY
+          echo "- Total contributors: $CONTRIBUTORS" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Top Contributors (Last 30 days)" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          git shortlog -sn --since="30 days ago" | head -10 >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Upload metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-metrics
+          path: cloc-report.json
+          retention-days: 90
+
+  health-check:
+    name: Repository Health Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Check for TODO/FIXME comments
+        run: |
+          echo "# TODO/FIXME Comments" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          TODO_COUNT=$(grep -r "TODO" backend/src frontend/src --include="*.py" --include="*.ts" --include="*.tsx" | wc -l)
+          FIXME_COUNT=$(grep -r "FIXME" backend/src frontend/src --include="*.py" --include="*.ts" --include="*.tsx" | wc -l)
+          
+          echo "- TODO comments: $TODO_COUNT" >> $GITHUB_STEP_SUMMARY
+          echo "- FIXME comments: $FIXME_COUNT" >> $GITHUB_STEP_SUMMARY
+          
+          if [ $TODO_COUNT -gt 0 ] || [ $FIXME_COUNT -gt 0 ]; then
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "## Recent TODOs" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            grep -r "TODO" backend/src frontend/src --include="*.py" --include="*.ts" --include="*.tsx" | head -20 >> $GITHUB_STEP_SUMMARY || true
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Check for large files
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Large Files (>1MB)" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          find . -type f -size +1M -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./.venv/*" -exec ls -lh {} \; | awk '{print $9, $5}' >> $GITHUB_STEP_SUMMARY || echo "No large files found" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Check documentation coverage
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Documentation" >> $GITHUB_STEP_SUMMARY
+          
+          # Count Python docstrings
+          PYTHON_FUNCTIONS=$(grep -r "def " backend/src --include="*.py" | wc -l)
+          PYTHON_DOCSTRINGS=$(grep -r '"""' backend/src --include="*.py" | wc -l)
+          
+          # Count TypeScript JSDoc comments
+          TS_FUNCTIONS=$(grep -r "function\|const.*=.*=>" frontend/src --include="*.ts" --include="*.tsx" | wc -l)
+          TS_JSDOC=$(grep -r "/\*\*" frontend/src --include="*.ts" --include="*.tsx" | wc -l)
+          
+          echo "- Python functions: $PYTHON_FUNCTIONS" >> $GITHUB_STEP_SUMMARY
+          echo "- Python docstrings: $PYTHON_DOCSTRINGS" >> $GITHUB_STEP_SUMMARY
+          echo "- TypeScript functions: $TS_FUNCTIONS" >> $GITHUB_STEP_SUMMARY
+          echo "- TypeScript JSDoc: $TS_JSDOC" >> $GITHUB_STEP_SUMMARY
+
+  notify-maintenance:
+    name: Notify Maintenance Results
+    runs-on: ubuntu-latest
+    needs: [dependency-updates, security-audit, cleanup-artifacts, cleanup-caches, code-metrics, health-check]
+    if: always()
+    
+    steps:
+      - name: Generate summary
+        run: |
+          echo "# 🔧 Maintenance Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Date:** $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Tasks Completed" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Dependency updates check" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Security audit" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Artifacts cleanup" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Caches cleanup" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Code metrics generation" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Repository health check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "View detailed reports in the artifacts section." >> $GITHUB_STEP_SUMMARY

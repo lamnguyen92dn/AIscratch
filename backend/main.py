@@ -1,23 +1,85 @@
 """
 AI Code Analyzer - Main Application Entry Point
 """
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events"""
+    # Startup
+    logger.info("Starting AI Code Analyzer API...")
+    
+    # Initialize and start training worker
+    from src.core.training_service import get_training_service
+    from src.core.training_worker import get_training_worker
+    
+    training_service = get_training_service()
+    await training_service.initialize()
+    
+    training_worker = get_training_worker(training_service)
+    await training_worker.start()
+    
+    logger.info("Training worker started")
+    
+    yield
+    
+    # Shutdown
+    logger.info("Shutting down AI Code Analyzer API...")
+    
+    # Stop training worker
+    await training_worker.stop()
+    logger.info("Training worker stopped")
+
 
 app = FastAPI(
     title="AI Code Analyzer",
     description="Intelligent code analysis tool using custom AI/ML models",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# GZip compression middleware
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Include routers
+from src.api.routes import projects, analysis, websocket, reports, settings, models, statistics, training, datasets
+
+app.include_router(projects.router)
+app.include_router(analysis.router)
+app.include_router(websocket.router)
+app.include_router(reports.router)
+app.include_router(settings.router)
+app.include_router(models.router)
+app.include_router(statistics.router)
+app.include_router(training.router)
+app.include_router(datasets.router)
 
 
 @app.get("/")
@@ -29,7 +91,7 @@ async def root() -> dict[str, str]:
 @app.get("/health")
 async def health_check() -> dict[str, str]:
     """Health check endpoint"""
-    return {"status": "healthy"}
+    return {"status": "healthy", "version": "0.1.0"}
 
 
 if __name__ == "__main__":

@@ -275,6 +275,62 @@ class AuditLog(Base):
         return f"<AuditLog(id={self.id}, operation={self.operation}, timestamp={self.timestamp})>"
 
 
+class TrainingJob(Base):
+    """Training job table for tracking model training jobs."""
+
+    __tablename__ = "training_jobs"
+
+    id = Column(String(36), primary_key=True)  # Job ID
+    name = Column(String(255), nullable=False)
+    
+    # Configuration (stored as JSON)
+    dataset_config = Column(JSON, nullable=False)
+    model_config = Column(JSON, nullable=False)
+    training_config = Column(JSON, nullable=False)
+    
+    # Status
+    status = Column(
+        String(50), nullable=False, default="queued"
+    )  # queued, running, completed, failed, cancelled
+    progress = Column(Integer, nullable=False, default=0)  # 0-100
+    current_epoch = Column(Integer, nullable=False, default=0)
+    total_epochs = Column(Integer, nullable=False)
+    
+    # Timing
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    estimated_completion = Column(DateTime, nullable=True)
+    
+    # Error information
+    error_message = Column(Text, nullable=True)
+    error_traceback = Column(Text, nullable=True)
+    
+    # Paths
+    checkpoint_path = Column(String(500), nullable=True)
+    final_model_path = Column(String(500), nullable=True)
+    
+    # Metrics history (stored as JSON array)
+    metrics_history = Column(JSON, nullable=True)
+    
+    # Logs (stored as JSON array)
+    logs = Column(JSON, nullable=True)
+    
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(
+        DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    # Indexes
+    __table_args__ = (
+        Index("idx_training_job_status", "status"),
+        Index("idx_training_job_created_at", "created_at"),
+        Index("idx_training_job_started_at", "started_at"),
+    )
+
+    def __repr__(self):
+        return f"<TrainingJob(id={self.id}, name={self.name}, status={self.status})>"
+
+
 # Database connection management
 class DatabaseManager:
     """Manages database connections and sessions."""

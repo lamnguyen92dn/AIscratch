@@ -1,0 +1,13 @@
+# Load Testing Dependencies
+
+# Locust - Load testing framework
+locust>=2.15.0
+
+# System monitoring
+psutil>=5.9.0
+
+# GPU monitoring (optional, for NVIDIA GPUs)
+nvidia-ml-py>=12.535.0
+
+# HTTP client (already in main requirements, but listed for completeness)
+requests>=2.28.0

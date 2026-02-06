@@ -490,3 +490,271 @@ async def cache_context():
         yield manager
     finally:
         await manager.disconnect()
+
+
+class AnalysisCacheService:
+    """High-level service for caching analysis results and intermediate computations."""
+
+    def __init__(self, cache_manager: CacheManager):
+        """Initialize analysis cache service.
+        
+        Args:
+            cache_manager: Cache manager instance.
+        """
+        self.cache = cache_manager
+
+    async def cache_analysis_result(
+        self,
+        project_id: str,
+        analysis_id: str,
+        result: Dict[str, Any],
+    ) -> bool:
+        """Cache complete analysis result.
+        
+        Args:
+            project_id: Project identifier.
+            analysis_id: Analysis identifier.
+            result: Analysis result dictionary.
+            
+        Returns:
+            True if cached successfully.
+        """
+        key = CacheKeyBuilder.analysis_result(project_id, analysis_id)
+        return await self.cache.set(key, result, ttl=CacheTTL.ANALYSIS_RESULT)
+
+    async def get_cached_analysis_result(
+        self,
+        project_id: str,
+        analysis_id: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Get cached analysis result.
+        
+        Args:
+            project_id: Project identifier.
+            analysis_id: Analysis identifier.
+            
+        Returns:
+            Cached analysis result or None.
+        """
+        key = CacheKeyBuilder.analysis_result(project_id, analysis_id)
+        return await self.cache.get(key)
+
+    async def cache_ast(
+        self,
+        file_path: str,
+        file_hash: str,
+        ast_data: Any,
+    ) -> bool:
+        """Cache AST for a file.
+        
+        Args:
+            file_path: Path to the file.
+            file_hash: Hash of file content.
+            ast_data: AST data structure.
+            
+        Returns:
+            True if cached successfully.
+        """
+        key = CacheKeyBuilder.ast_cache(file_path, file_hash)
+        return await self.cache.set(key, ast_data, ttl=CacheTTL.AST_CACHE)
+
+    async def get_cached_ast(
+        self,
+        file_path: str,
+        file_hash: str,
+    ) -> Optional[Any]:
+        """Get cached AST for a file.
+        
+        Args:
+            file_path: Path to the file.
+            file_hash: Hash of file content.
+            
+        Returns:
+            Cached AST or None.
+        """
+        key = CacheKeyBuilder.ast_cache(file_path, file_hash)
+        return await self.cache.get(key)
+
+    async def cache_feature_vector(
+        self,
+        file_path: str,
+        file_hash: str,
+        features: Any,
+    ) -> bool:
+        """Cache feature vector for a file.
+        
+        Args:
+            file_path: Path to the file.
+            file_hash: Hash of file content.
+            features: Feature vector data.
+            
+        Returns:
+            True if cached successfully.
+        """
+        key = CacheKeyBuilder.feature_vector(file_path, file_hash)
+        return await self.cache.set(key, features, ttl=CacheTTL.FEATURE_VECTOR)
+
+    async def get_cached_feature_vector(
+        self,
+        file_path: str,
+        file_hash: str,
+    ) -> Optional[Any]:
+        """Get cached feature vector for a file.
+        
+        Args:
+            file_path: Path to the file.
+            file_hash: Hash of file content.
+            
+        Returns:
+            Cached feature vector or None.
+        """
+        key = CacheKeyBuilder.feature_vector(file_path, file_hash)
+        return await self.cache.get(key)
+
+    async def cache_model_prediction(
+        self,
+        model_version: str,
+        input_hash: str,
+        prediction: Any,
+    ) -> bool:
+        """Cache model prediction.
+        
+        Args:
+            model_version: Model version identifier.
+            input_hash: Hash of input data.
+            prediction: Model prediction result.
+            
+        Returns:
+            True if cached successfully.
+        """
+        key = CacheKeyBuilder.model_prediction(model_version, input_hash)
+        return await self.cache.set(key, prediction, ttl=CacheTTL.MODEL_PREDICTION)
+
+    async def get_cached_model_prediction(
+        self,
+        model_version: str,
+        input_hash: str,
+    ) -> Optional[Any]:
+        """Get cached model prediction.
+        
+        Args:
+            model_version: Model version identifier.
+            input_hash: Hash of input data.
+            
+        Returns:
+            Cached prediction or None.
+        """
+        key = CacheKeyBuilder.model_prediction(model_version, input_hash)
+        return await self.cache.get(key)
+
+    async def cache_error_detection(
+        self,
+        file_hash: str,
+        detector_name: str,
+        errors: List[Dict[str, Any]],
+    ) -> bool:
+        """Cache error detection results.
+        
+        Args:
+            file_hash: Hash of file content.
+            detector_name: Name of the detector.
+            errors: List of detected errors.
+            
+        Returns:
+            True if cached successfully.
+        """
+        key = CacheKeyBuilder.error_detection(file_hash, detector_name)
+        return await self.cache.set(key, errors, ttl=CacheTTL.MODEL_PREDICTION)
+
+    async def get_cached_error_detection(
+        self,
+        file_hash: str,
+        detector_name: str,
+    ) -> Optional[List[Dict[str, Any]]]:
+        """Get cached error detection results.
+        
+        Args:
+            file_hash: Hash of file content.
+            detector_name: Name of the detector.
+            
+        Returns:
+            Cached errors or None.
+        """
+        key = CacheKeyBuilder.error_detection(file_hash, detector_name)
+        return await self.cache.get(key)
+
+    async def invalidate_project_cache(self, project_id: str) -> int:
+        """Invalidate all cache entries for a project.
+        
+        Args:
+            project_id: Project identifier.
+            
+        Returns:
+            Number of keys deleted.
+        """
+        pattern = f"*:{project_id}:*"
+        return await self.cache.delete_pattern(pattern)
+
+    async def invalidate_analysis_cache(self, analysis_id: str) -> int:
+        """Invalidate all cache entries for an analysis.
+        
+        Args:
+            analysis_id: Analysis identifier.
+            
+        Returns:
+            Number of keys deleted.
+        """
+        pattern = f"*:{analysis_id}*"
+        return await self.cache.delete_pattern(pattern)
+
+    async def get_cache_stats(self) -> Dict[str, Any]:
+        """Get cache statistics.
+        
+        Returns:
+            Dictionary with cache statistics.
+        """
+        info = await self.cache.get_info()
+        if not info:
+            return {}
+        
+        return {
+            "connected": await self.cache.is_connected(),
+            "used_memory": info.get("used_memory_human", "N/A"),
+            "total_keys": info.get("db0", {}).get("keys", 0) if "db0" in info else 0,
+            "hit_rate": self._calculate_hit_rate(info),
+            "uptime_seconds": info.get("uptime_in_seconds", 0),
+        }
+
+    def _calculate_hit_rate(self, info: Dict[str, Any]) -> float:
+        """Calculate cache hit rate.
+        
+        Args:
+            info: Redis info dictionary.
+            
+        Returns:
+            Hit rate as percentage (0-100).
+        """
+        hits = info.get("keyspace_hits", 0)
+        misses = info.get("keyspace_misses", 0)
+        total = hits + misses
+        
+        if total == 0:
+            return 0.0
+        
+        return (hits / total) * 100
+
+
+# Global analysis cache service instance
+analysis_cache_service: Optional[AnalysisCacheService] = None
+
+
+async def get_analysis_cache() -> AnalysisCacheService:
+    """FastAPI dependency for getting analysis cache service."""
+    global analysis_cache_service
+    
+    if analysis_cache_service is None:
+        if not await cache_manager.is_connected():
+            await cache_manager.connect()
+        analysis_cache_service = AnalysisCacheService(cache_manager)
+    
+    return analysis_cache_service

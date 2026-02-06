@@ -1,0 +1,19 @@
+# Docker Compose override for GPU support
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+
+version: '3.8'
+
+services:
+  backend:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      # Enable GPU
+      CUDA_VISIBLE_DEVICES: 0
+      # Increase VRAM limit if you have more GPU memory
+      MAX_VRAM_GB: 16

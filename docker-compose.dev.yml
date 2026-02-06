@@ -1,0 +1,124 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:14-alpine
+    container_name: ai-code-analyzer-postgres-dev
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-analyzer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-analyzer_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ai_code_analyzer_dev}
+      POSTGRES_INITDB_ARGS: "-E UTF8"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+      - ./backend/scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ai-analyzer-network-dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-analyzer}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Redis Cache
+  redis:
+    image: redis:6-alpine
+    container_name: ai-code-analyzer-redis-dev
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data_dev:/data
+    networks:
+      - ai-analyzer-network-dev
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Backend API (Development with hot-reload)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: ai-code-analyzer-backend-dev
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-analyzer}:${POSTGRES_PASSWORD:-analyzer_password}@postgres:5432/${POSTGRES_DB:-ai_code_analyzer_dev}
+      # Redis
+      REDIS_URL: redis://redis:6379/0
+      # Application
+      APP_ENV: development
+      SECRET_KEY: dev-secret-key-not-for-production
+      DEBUG: "true"
+      # AI/ML
+      CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
+      TORCH_HOME: /app/.cache/torch
+      # Performance
+      MAX_WORKERS: 1
+      MAX_VRAM_GB: ${MAX_VRAM_GB:-8}
+      # Security (permissive for development)
+      ALLOWED_ORIGINS: "*"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      # Mount source code for hot-reload
+      - ./backend:/app
+      - backend_cache_dev:/app/.cache
+      - model_storage_dev:/app/models
+      - analysis_data_dev:/app/data
+    networks:
+      - ai-analyzer-network-dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+
+  # Frontend Web App (Development with hot-reload)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: ai-code-analyzer-frontend-dev
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+      VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8000}
+      NODE_ENV: development
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      # Mount source code for hot-reload
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - ai-analyzer-network-dev
+    depends_on:
+      - backend
+    stdin_open: true
+    tty: true
+
+networks:
+  ai-analyzer-network-dev:
+    driver: bridge
+    name: ai-analyzer-network-dev
+
+volumes:
+  postgres_data_dev:
+    name: ai-analyzer-postgres-data-dev
+  redis_data_dev:
+    name: ai-analyzer-redis-data-dev
+  backend_cache_dev:
+    name: ai-analyzer-backend-cache-dev
+  model_storage_dev:
+    name: ai-analyzer-model-storage-dev
+  analysis_data_dev:
+    name: ai-analyzer-analysis-data-dev
