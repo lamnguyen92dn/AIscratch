@@ -11,7 +11,7 @@ from src.api.schemas import SettingsResponse, SettingsUpdate
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/settings", tags=["settings"])
+router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
 
 # Default settings
 DEFAULT_SETTINGS = {

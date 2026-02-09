@@ -33,7 +33,7 @@ export const AnalysisHistory: React.FC = () => {
   const loadProjects = async () => {
     try {
       const projectsData = await getProjects()
-      setProjects(projectsData)
+      setProjects(projectsData.data)
     } catch (err) {
       console.error('Failed to load projects:', err)
     }

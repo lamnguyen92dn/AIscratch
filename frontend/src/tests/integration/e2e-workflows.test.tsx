@@ -9,7 +9,7 @@
  * **Validates: All requirements**
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -17,10 +17,10 @@ import { configureStore } from '@reduxjs/toolkit'
 import axios from 'axios'
 
 // Import components
-import Dashboard from '@/pages/Dashboard'
-import ProjectManagement from '@/pages/ProjectManagement'
-import AnalysisReport from '@/pages/AnalysisReport'
-import Settings from '@/pages/Settings'
+import { Dashboard } from '@/pages/Dashboard'
+import { ProjectManagement } from '@/pages/ProjectManagement'
+// import { AnalysisReport } from '@/pages/AnalysisReport'
+import { Settings } from '@/pages/Settings'
 import ModelConfiguration from '@/pages/ModelConfiguration'
 
 // Mock axios
@@ -208,13 +208,6 @@ describe('Upload → Analyze → View Report Workflow', () => {
 
   it('displays analysis progress in real-time', async () => {
     // Mock WebSocket or polling for progress updates
-    const mockProgressUpdates = [
-      { progress: 25, stage: 'parsing', current_file: 'main.py' },
-      { progress: 50, stage: 'analyzing', current_file: 'utils.py' },
-      { progress: 75, stage: 'classifying', current_file: 'config.py' },
-      { progress: 100, stage: 'completed', current_file: null }
-    ]
-    
     // Test would verify progress updates are displayed
     // (Implementation-specific)
   })
@@ -237,8 +230,6 @@ describe('Upload → Analyze → View Report Workflow', () => {
   })
 
   it('exports report in multiple formats', async () => {
-    const mockAnalysisId = 'analysis_123'
-    
     // Mock export endpoints
     mockedAxios.get.mockResolvedValueOnce({
       data: { /* JSON report */ }
@@ -483,7 +474,7 @@ describe('Model Management Workflow', () => {
         created_at: '2024-01-01T00:00:00Z',
         metrics: {
           accuracy: 0.95,
-          fpr: 0.18,
+          false_positive_rate: 0.18,
           train_loss: 0.15,
           val_loss: 0.18
         },
@@ -511,19 +502,19 @@ describe('Model Management Workflow', () => {
           model_id: 'model_123',
           version: '1.0.0',
           created_at: '2024-01-01T00:00:00Z',
-          metrics: { accuracy: 0.95, fpr: 0.18 }
+          metrics: { accuracy: 0.95, false_positive_rate: 0.18 }
         },
         {
           model_id: 'model_124',
           version: '1.1.0',
           created_at: '2024-01-15T00:00:00Z',
-          metrics: { accuracy: 0.96, fpr: 0.16 }
+          metrics: { accuracy: 0.96, false_positive_rate: 0.16 }
         },
         {
           model_id: 'model_125',
           version: '1.2.0',
           created_at: '2024-02-01T00:00:00Z',
-          metrics: { accuracy: 0.97, fpr: 0.15 }
+          metrics: { accuracy: 0.97, false_positive_rate: 0.15 }
         }
       ]
     })
@@ -609,7 +600,7 @@ describe('Model Management Workflow', () => {
           precision: 0.93,
           recall: 0.94,
           f1_score: 0.935,
-          fpr: 0.18,
+          false_positive_rate: 0.18,
           train_loss: 0.15,
           val_loss: 0.18,
           train_accuracy: 0.96,
@@ -662,12 +653,12 @@ describe('Model Management Workflow', () => {
         {
           model_id: 'model_123',
           version: '1.0.0',
-          metrics: { accuracy: 0.95, fpr: 0.18, vram_usage_gb: 6.5 }
+          metrics: { accuracy: 0.95, false_positive_rate: 0.18, vram_usage_gb: 6.5 }
         },
         {
           model_id: 'model_124',
           version: '1.1.0',
-          metrics: { accuracy: 0.96, fpr: 0.16, vram_usage_gb: 7.0 }
+          metrics: { accuracy: 0.96, false_positive_rate: 0.16, vram_usage_gb: 7.0 }
         }
       ]
     })

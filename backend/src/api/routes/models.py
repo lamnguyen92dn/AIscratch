@@ -17,7 +17,7 @@ from src.storage.database import ModelVersion, get_db
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/models", tags=["models"])
+router = APIRouter(prefix="/api/v1/models", tags=["models"])
 
 
 @router.get("/current", response_model=ModelVersionResponse)

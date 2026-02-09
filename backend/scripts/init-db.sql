@@ -24,15 +24,12 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
--- Grant privileges
-GRANT ALL PRIVILEGES ON DATABASE ai_code_analyzer TO analyzer;
-
 -- Create schema for application tables
 CREATE SCHEMA IF NOT EXISTS app;
 GRANT ALL ON SCHEMA app TO analyzer;
 
--- Set default search path
-ALTER DATABASE ai_code_analyzer SET search_path TO app, public;
+-- Set default search path for current session
+SET search_path TO app, public;
 
 -- Log initialization
 DO $$

@@ -93,7 +93,15 @@ describe('AnalysisHistory', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(projectsApi.getProjects).mockResolvedValue(mockProjects)
+    vi.mocked(projectsApi.getProjects).mockResolvedValue({
+      data: mockProjects,
+      pagination: {
+        total: 2,
+        skip: 0,
+        limit: 100,
+        has_more: false,
+      },
+    })
     vi.mocked(analysisApi.getAnalysisHistory).mockResolvedValue(mockHistory)
   })
 

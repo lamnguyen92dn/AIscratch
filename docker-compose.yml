@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # PostgreSQL Database
   postgres:
@@ -18,7 +16,7 @@ services:
     networks:
       - ai-analyzer-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-analyzer}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-analyzer} -d ${POSTGRES_DB:-ai_code_analyzer}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -70,7 +68,6 @@ services:
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
-      - ./backend:/app:ro
       - backend_cache:/app/.cache
       - model_storage:/app/models
       - analysis_data:/app/data

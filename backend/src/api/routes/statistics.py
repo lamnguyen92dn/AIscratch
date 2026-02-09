@@ -18,7 +18,7 @@ from src.storage.database import Project, AnalysisResult, get_db
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/stats", tags=["statistics"])
+router = APIRouter(prefix="/api/v1/stats", tags=["statistics"])
 
 
 @router.get("/dashboard", response_model=DashboardStats)

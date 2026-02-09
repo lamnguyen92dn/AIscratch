@@ -246,7 +246,7 @@ export const LineChart = ({
           <div className="font-semibold mb-1">
             {xAxis}: {hoveredPoint.data[xAxis]}
           </div>
-          {lines.map((line, i) => (
+          {lines.map((line) => (
             <div key={line.key} className="flex items-center gap-2">
               <div
                 className="w-2 h-2 rounded-full"

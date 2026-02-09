@@ -35,6 +35,10 @@ COPY --from=builder /root/.local /home/appuser/.local
 # Copy application code
 COPY --chown=appuser:appuser . .
 
+# Create necessary directories with proper permissions
+RUN mkdir -p /app/data/projects /app/models /app/.cache && \
+    chown -R appuser:appuser /app/data /app/models /app/.cache
+
 # Make health check script executable
 RUN chmod +x /app/scripts/healthcheck.py
 

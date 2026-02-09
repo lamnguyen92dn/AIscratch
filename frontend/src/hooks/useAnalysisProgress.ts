@@ -40,7 +40,7 @@ export const useAnalysisProgress = (
   })
 
   const wsRef = useRef<WebSocketClient | null>(null)
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout>()
+  const reconnectTimeoutRef = useRef<number>()
 
   /**
    * Handle progress update
@@ -104,7 +104,7 @@ export const useAnalysisProgress = (
   /**
    * Handle status update
    */
-  const handleStatus = useCallback((data: any) => {
+  const handleStatus = useCallback((_data: any) => {
     setState(prev => ({
       ...prev,
       status: 'connected',

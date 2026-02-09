@@ -22,6 +22,14 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting AI Code Analyzer API...")
     
+    # Initialize database
+    from src.storage.bootstrap import ensure_database_initialized
+    
+    logger.info("Initializing database...")
+    db_initialized = await ensure_database_initialized()
+    if not db_initialized:
+        logger.error("Failed to initialize database. Application may not function correctly.")
+    
     # Initialize and start training worker
     from src.core.training_service import get_training_service
     from src.core.training_worker import get_training_worker
@@ -33,6 +41,7 @@ async def lifespan(app: FastAPI):
     await training_worker.start()
     
     logger.info("Training worker started")
+    logger.info("✓ AI Code Analyzer API started successfully")
     
     yield
     
@@ -42,6 +51,11 @@ async def lifespan(app: FastAPI):
     # Stop training worker
     await training_worker.stop()
     logger.info("Training worker stopped")
+    
+    # Close database connections
+    from src.storage.database import db_manager
+    await db_manager.close()
+    logger.info("Database connections closed")
 
 
 app = FastAPI(

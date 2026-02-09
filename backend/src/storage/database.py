@@ -153,6 +153,10 @@ class ModelVersion(Base):
     f1_score = Column(Float, nullable=True)
     false_positive_rate = Column(Float, nullable=True)
     
+    # Resource usage metrics
+    vram_usage_gb = Column(Float, nullable=True)
+    inference_time_ms = Column(Float, nullable=True)
+    
     # Per-error-type metrics
     syntax_error_accuracy = Column(Float, nullable=True)
     semantic_error_accuracy = Column(Float, nullable=True)
@@ -349,7 +353,12 @@ class DatabaseManager:
 
     def _get_database_url(self) -> str:
         """Get database URL from environment variables."""
-        # Try to read from .env file
+        # First try DATABASE_URL (used in Docker)
+        database_url = os.getenv("DATABASE_URL")
+        if database_url:
+            return database_url
+        
+        # Fallback to individual environment variables
         db_host = os.getenv("DB_HOST", "localhost")
         db_port = os.getenv("DB_PORT", "5432")
         db_name = os.getenv("DB_NAME", "ai_code_analyzer")

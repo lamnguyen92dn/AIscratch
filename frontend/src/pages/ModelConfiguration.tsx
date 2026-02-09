@@ -13,8 +13,8 @@ import {
   updateModel,
   rollbackModel,
 } from '@/api/models'
-import { getTrainingJobs } from '@/api/training'
-import type { ModelInfo, TrainingJob } from '@/types'
+// import { getTrainingJobs } from '@/api/training'
+import type { ModelInfo } from '@/types'
 
 interface TabProps {
   activeTab: string
@@ -106,7 +106,7 @@ const OverviewTab = ({
                     False Positive Rate
                   </span>
                   <span className="text-sm font-semibold text-gray-900">
-                    {(currentModel.fpr * 100).toFixed(2)}%
+                    {(currentModel.false_positive_rate * 100).toFixed(2)}%
                   </span>
                 </div>
               </div>
@@ -217,8 +217,8 @@ const TrainingTab = ({ onStartTraining }: TrainingTabProps) => {
               </label>
               <Select
                 value={config.batch_size.toString()}
-                onChange={(e) =>
-                  setConfig({ ...config, batch_size: parseInt(e.target.value) })
+                onChange={(value) =>
+                  setConfig({ ...config, batch_size: parseInt(value) })
                 }
                 options={[
                   { value: '16', label: '16' },
@@ -405,7 +405,7 @@ const HistoryTab = ({ versions, onSelectVersion }: HistoryTabProps) => {
                     <div>
                       <span className="text-gray-500">FPR</span>
                       <p className="font-semibold text-gray-900">
-                        {(version.fpr * 100).toFixed(2)}%
+                        {(version.false_positive_rate * 100).toFixed(2)}%
                       </p>
                     </div>
                     <div>

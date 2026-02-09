@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Card, CardHeader, CardContent, Button, Badge, Spinner } from '@/components/ui'
+import { Card, Button, Badge, Spinner } from '@/components/ui'
 import { ErrorList } from '@/components/reports/ErrorList'
 import { QualityMetrics } from '@/components/reports/QualityMetrics'
 import { FileAnalysis } from '@/components/reports/FileAnalysis'

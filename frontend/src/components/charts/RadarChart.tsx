@@ -134,7 +134,8 @@ export const RadarChart = ({ data, metrics }: RadarChartProps) => {
             {/* Data points */}
             {metrics.map((metric, metricIndex) => {
               const angle = (2 * Math.PI * metricIndex) / metrics.length
-              const value = modelData[metric] || 0
+              const rawValue = modelData[metric as keyof typeof modelData] || 0
+              const value = typeof rawValue === 'number' ? rawValue : 0
               const pos = getPointPosition(angle, value)
               return (
                 <circle

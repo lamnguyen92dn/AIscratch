@@ -73,10 +73,20 @@ export interface Settings {
 export interface ModelInfo {
   id: string
   version: string
+  name?: string
+  description?: string
+  architecture?: string
+  parameters_count?: number
+  model_size_mb?: number
   accuracy: number
-  fpr: number
+  precision?: number
+  recall?: number
+  f1_score?: number
+  false_positive_rate: number
   vram_usage_gb: number
   inference_time_ms: number
+  is_active: boolean
+  is_production: boolean
   created_at: string
 }
 

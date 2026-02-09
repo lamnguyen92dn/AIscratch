@@ -781,7 +781,7 @@ Triển khai hệ thống AI Code Analyzer với hybrid approach (rule-based + A
     - Critical user flows
     - _Requirements: All requirements_
 
-- [~] 32. Performance testing và optimization
+- [ ] 32. Performance testing và optimization
   - [x] 32.1 Load testing
     - Concurrent analysis requests
     - Large project handling
@@ -797,7 +797,7 @@ Triển khai hệ thống AI Code Analyzer với hybrid approach (rule-based + A
     - Measure accuracy metrics
     - _Requirements: 9.1, 3.1-3.8_
 
-- [~] 33. Documentation
+- [ ] 33. Documentation
   - [x] 33.1 Write API documentation
     - OpenAPI/Swagger docs
     - Endpoint descriptions
@@ -816,7 +816,7 @@ Triển khai hệ thống AI Code Analyzer với hybrid approach (rule-based + A
     - Contributing guidelines
     - _Requirements: Maintainability_
 
-- [~] 34. Deployment preparation
+- [ ] 34. Deployment preparation
   - [x] 34.1 Create Docker containers
     - Backend Dockerfile
     - Frontend Dockerfile
@@ -829,13 +829,13 @@ Triển khai hệ thống AI Code Analyzer với hybrid approach (rule-based + A
     - Automated deployment
     - _Requirements: Deployment_
   
-  - [~] 34.3 Create deployment scripts
+  - [ ] 34.3 Create deployment scripts
     - Database migrations
     - Model deployment
     - Configuration management
     - _Requirements: Deployment_
 
-- [~] 35. Final checkpoint - Production ready
+- [ ] 35. Final checkpoint - Production ready
   - Ensure all tests pass, documentation complete, deployment ready. Ask the user if questions arise.
 
 ## Notes

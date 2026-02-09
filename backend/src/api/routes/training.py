@@ -15,7 +15,7 @@ from src.core.training_service import get_training_service
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/training", tags=["training"])
+router = APIRouter(prefix="/api/v1/training", tags=["training"])
 
 
 @router.post("/start", status_code=status.HTTP_202_ACCEPTED)

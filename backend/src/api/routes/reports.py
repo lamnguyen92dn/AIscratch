@@ -16,7 +16,7 @@ from src.storage.database import AnalysisResult, Project, get_db
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/reports", tags=["reports"])
+router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
 
 def _build_report_dict(analysis: AnalysisResult, project: Optional[Project]) -> dict:

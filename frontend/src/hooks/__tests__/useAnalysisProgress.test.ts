@@ -6,7 +6,7 @@ import * as websocketModule from '@/api/websocket'
 // Mock WebSocket
 class MockWebSocket {
   private handlers: Map<string, Function[]> = new Map()
-  public readyState = WebSocket.CONNECTING
+  public readyState: number = 0 // WebSocket.CONNECTING
 
   on(event: string, handler: Function) {
     if (!this.handlers.has(event)) {
@@ -26,21 +26,21 @@ class MockWebSocket {
   }
 
   async connect() {
-    this.readyState = WebSocket.OPEN
+    this.readyState = 1 // WebSocket.OPEN
     return Promise.resolve()
   }
 
   disconnect() {
-    this.readyState = WebSocket.CLOSED
+    this.readyState = 3 // WebSocket.CLOSED
     this.handlers.clear()
   }
 
-  send(data: any) {
+  send(_data: any) {
     // Mock send
   }
 
   isConnected() {
-    return this.readyState === WebSocket.OPEN
+    return this.readyState === 1 // WebSocket.OPEN
   }
 
   // Test helper to simulate incoming messages

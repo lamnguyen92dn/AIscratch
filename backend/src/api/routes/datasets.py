@@ -28,7 +28,7 @@ from ...core.data_pipeline import DataValidationResult
 logger = logging.getLogger(__name__)
 
 # Create router
-router = APIRouter(prefix="/datasets", tags=["datasets"])
+router = APIRouter(prefix="/api/v1/datasets", tags=["datasets"])
 
 # Global dataset service instance
 # In production, this should be dependency-injected

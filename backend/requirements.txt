@@ -10,6 +10,7 @@ transformers==4.35.0
 hypothesis==6.92.1
 
 # Database
+asyncpg==0.29.0
 psycopg2-binary==2.9.9
 alembic==1.12.1
 sqlalchemy==2.0.23

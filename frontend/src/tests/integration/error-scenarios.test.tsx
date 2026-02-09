@@ -228,7 +228,6 @@ describe('Error Scenario Tests', () => {
 
   describe('Error Message Quality', () => {
     it('should provide user-friendly error messages', () => {
-      const technicalError = 'Database connection failed: psycopg2.OperationalError'
       const userFriendlyError = 'Unable to connect to the service. Please try again later.'
       
       expect(userFriendlyError).not.toContain('psycopg2')
@@ -280,7 +279,7 @@ describe('Error Scenario Tests', () => {
 
   describe('Resource Cleanup', () => {
     it('should clean up intervals on unmount', () => {
-      const intervals: NodeJS.Timeout[] = []
+      const intervals: number[] = []
       
       const startInterval = () => {
         const id = setInterval(() => {}, 1000)

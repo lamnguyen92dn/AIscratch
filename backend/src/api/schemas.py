@@ -173,6 +173,8 @@ class ModelVersionResponse(BaseModel):
     recall: Optional[float] = None
     f1_score: Optional[float] = None
     false_positive_rate: Optional[float] = None
+    vram_usage_gb: Optional[float] = None
+    inference_time_ms: Optional[float] = None
     is_active: bool
     is_production: bool
     created_at: datetime
