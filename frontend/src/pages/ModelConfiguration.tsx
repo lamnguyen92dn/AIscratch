@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Slider } from '@/components/ui/Slider'
 import { ModelComparison } from '@/components/models'
+import { DatasetManagement } from '@/components/datasets/DatasetManagement'
 import {
   getCurrentModel,
   getModelVersions,
@@ -326,25 +327,7 @@ const TrainingTab = ({ onStartTraining }: TrainingTabProps) => {
 const DatasetTab = () => {
   return (
     <div className="space-y-6">
-      <Card>
-        <div className="p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">
-            Dataset Overview
-          </h2>
-          <p className="text-gray-600">
-            Dataset management features will be available in the Training
-            Dashboard.
-          </p>
-          <div className="mt-4">
-            <Button
-              variant="secondary"
-              onClick={() => (window.location.href = '/training')}
-            >
-              Go to Training Dashboard
-            </Button>
-          </div>
-        </div>
-      </Card>
+      <DatasetManagement />
     </div>
   )
 }

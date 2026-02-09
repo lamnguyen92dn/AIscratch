@@ -1,12 +1,28 @@
 """
 AI Code Analyzer - Main Application Entry Point
 """
+import os
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+
+# Load environment variables from .env file
+from dotenv import load_dotenv
+
+# Get the backend directory path
+backend_dir = Path(__file__).parent
+env_file = backend_dir / ".env"
+
+# Load .env file if it exists
+if env_file.exists():
+    load_dotenv(env_file)
+    logging.info(f"Loaded environment variables from {env_file}")
+else:
+    logging.warning(f".env file not found at {env_file}")
 
 # Configure logging
 logging.basicConfig(

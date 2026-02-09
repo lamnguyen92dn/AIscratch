@@ -729,6 +729,36 @@ Triển khai hệ thống AI Code Analyzer với hybrid approach (rule-based + A
     - Test data updates
     - _Requirements: 6.3, 6.6_
 
+- [x] 27E. Integrate Dataset Management into UI (NEW)
+  - [x] 27E.1 Add Dataset tab to TrainingDashboard
+    - Import DatasetManagement component
+    - Add tab navigation (Jobs, History, Dataset)
+    - Display DatasetManagement in Dataset tab
+    - Implement tab state management
+    - Style tabs consistently with existing UI
+    - _Requirements: 8.1, 8.5, 10.5_
+  
+  - [x] 27E.2 Replace placeholder in ModelConfiguration Dataset tab
+    - Import DatasetManagement component
+    - Replace placeholder content with actual component
+    - Remove redirect button to Training Dashboard
+    - Ensure consistent styling with other tabs
+    - _Requirements: 8.1, 8.5, 10.5_
+  
+  - [x] 27E.3 Add navigation link to Dataset Management
+    - Update sidebar/navigation menu
+    - Add Dataset Management menu item
+    - Implement active state highlighting
+    - _Requirements: 10.1, 10.5_
+  
+  - [x] 27E.4 Write integration tests for Dataset UI
+    - Test Dataset tab navigation in TrainingDashboard
+    - Test Dataset tab in ModelConfiguration
+    - Test data loading and display
+    - Test data collection trigger
+    - Test error handling
+    - _Requirements: 8.1, 8.5_
+
 - [x] 28. Implement Analysis History page
   - [x] 28.1 Implement AnalysisHistory component
     - History timeline view
@@ -829,7 +859,7 @@ Triển khai hệ thống AI Code Analyzer với hybrid approach (rule-based + A
     - Automated deployment
     - _Requirements: Deployment_
   
-  - [ ] 34.3 Create deployment scripts
+  - [x] 34.3 Create deployment scripts
     - Database migrations
     - Model deployment
     - Configuration management

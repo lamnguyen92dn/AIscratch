@@ -34,10 +34,47 @@ class EncryptionConfig:
         """Get encryption key from environment or generate new one."""
         key = os.getenv("ENCRYPTION_KEY")
         if not key:
-            # Generate a new key for development
+            # Generate a new key
             key = Fernet.generate_key().decode()
             print(f"Warning: No ENCRYPTION_KEY found. Generated new key: {key}")
-            print("Set this in your .env file for production!")
+            
+            # Try to save to .env file
+            env_file = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
+            try:
+                # Check if .env file exists
+                if os.path.exists(env_file):
+                    # Read existing content
+                    with open(env_file, "r") as f:
+                        lines = f.readlines()
+                    
+                    # Check if ENCRYPTION_KEY already exists (but empty)
+                    key_exists = False
+                    for i, line in enumerate(lines):
+                        if line.startswith("ENCRYPTION_KEY="):
+                            lines[i] = f"ENCRYPTION_KEY={key}\n"
+                            key_exists = True
+                            break
+                    
+                    # If not exists, append it
+                    if not key_exists:
+                        lines.append(f"\n# Auto-generated encryption key\nENCRYPTION_KEY={key}\n")
+                    
+                    # Write back to file
+                    with open(env_file, "w") as f:
+                        f.writelines(lines)
+                    
+                    print(f"✓ ENCRYPTION_KEY has been saved to .env file")
+                    print("⚠ Please restart the application to load the new key")
+                else:
+                    # Create new .env file
+                    with open(env_file, "w") as f:
+                        f.write(f"# Auto-generated encryption key\nENCRYPTION_KEY={key}\n")
+                    print(f"✓ Created .env file with ENCRYPTION_KEY")
+                    print("⚠ Please restart the application to load the new key")
+            except Exception as e:
+                print(f"✗ Could not save ENCRYPTION_KEY to .env file: {e}")
+                print("Please manually add this to your .env file:")
+                print(f"ENCRYPTION_KEY={key}")
         return key
 
     def _generate_salt(self) -> bytes:
