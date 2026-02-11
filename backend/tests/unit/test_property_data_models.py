@@ -272,6 +272,7 @@ def dataset_statistics_strategy(draw):
     """Generate valid DatasetStatistics instances."""
     total_examples = draw(st.integers(min_value=0, max_value=1000000))
     total_errors = draw(st.integers(min_value=0, max_value=2000000))
+    quality_score = draw(st.floats(min_value=0.0, max_value=1.0, allow_nan=False, allow_infinity=False))
     
     examples_by_language = draw(st.dictionaries(
         st.sampled_from(['python', 'javascript', 'java', 'typescript', 'cpp']),
@@ -296,6 +297,7 @@ def dataset_statistics_strategy(draw):
     return DatasetStatistics(
         total_examples=total_examples,
         total_errors=total_errors,
+        quality_score=quality_score,
         examples_by_language=examples_by_language,
         errors_by_type=errors_by_type,
         errors_by_severity=errors_by_severity,

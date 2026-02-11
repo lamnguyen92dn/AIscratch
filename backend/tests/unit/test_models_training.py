@@ -223,6 +223,7 @@ class TestDatasetStatistics:
         stats = DatasetStatistics(
             total_examples=100000,
             total_errors=150000,
+            quality_score=0.92,
             examples_by_language={
                 "python": 40000,
                 "javascript": 30000,
@@ -246,6 +247,7 @@ class TestDatasetStatistics:
         
         assert stats.total_examples == 100000
         assert stats.total_errors == 150000
+        assert stats.quality_score == 0.92
         assert stats.examples_by_language["python"] == 40000
         assert stats.synthetic_ratio == 0.75
     

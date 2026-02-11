@@ -83,7 +83,7 @@ export const DataSourcesTable: React.FC<DataSourcesTableProps> = ({
     }
   }
 
-  if (sources.length === 0) {
+  if (!sources || sources.length === 0) {
     return (
       <div className="text-center py-8 text-gray-500">
         <svg

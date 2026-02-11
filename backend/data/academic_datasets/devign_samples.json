@@ -1,0 +1,118 @@
+[
+  {
+    "id": "devign_vuln_1",
+    "code_snippet": "\nvoid copy_string(char *dest, char *src) {\n    while (*src) {\n        *dest++ = *src++;\n    }\n    *dest = '\\0';\n}\n",
+    "language": "c",
+    "ground_truth_errors": [
+      {
+        "type": "security_vulnerability",
+        "severity": "critical",
+        "location": {
+          "file_path": "copy_string.c",
+          "line_start": 2,
+          "line_end": 4,
+          "column_start": 4,
+          "column_end": 5
+        },
+        "verified_by": [
+          "devign",
+          "security_audit"
+        ],
+        "confidence": 1.0,
+        "description": "Buffer overflow: no bounds checking on destination buffer"
+      }
+    ],
+    "metadata": {
+      "source": "devign",
+      "vulnerability_type": "buffer_overflow",
+      "cwe": "CWE-120"
+    }
+  },
+  {
+    "id": "devign_vuln_2",
+    "code_snippet": "\nint read_data(int fd, char *buffer, int size) {\n    int bytes_read = read(fd, buffer, size);\n    if (bytes_read < 0) {\n        return -1;\n    }\n    buffer[bytes_read] = '\\0';\n    return bytes_read;\n}\n",
+    "language": "c",
+    "ground_truth_errors": [
+      {
+        "type": "security_vulnerability",
+        "severity": "high",
+        "location": {
+          "file_path": "read_data.c",
+          "line_start": 6,
+          "line_end": 6,
+          "column_start": 4,
+          "column_end": 30
+        },
+        "verified_by": [
+          "devign",
+          "security_audit"
+        ],
+        "confidence": 1.0,
+        "description": "Buffer overflow: bytes_read could equal size, causing out-of-bounds write"
+      }
+    ],
+    "metadata": {
+      "source": "devign",
+      "vulnerability_type": "buffer_overflow",
+      "cwe": "CWE-787"
+    }
+  },
+  {
+    "id": "devign_vuln_3",
+    "code_snippet": "\nvoid process_input(char *input) {\n    char command[256];\n    sprintf(command, \"process %s\", input);\n    system(command);\n}\n",
+    "language": "c",
+    "ground_truth_errors": [
+      {
+        "type": "security_vulnerability",
+        "severity": "critical",
+        "location": {
+          "file_path": "process_input.c",
+          "line_start": 3,
+          "line_end": 4,
+          "column_start": 4,
+          "column_end": 20
+        },
+        "verified_by": [
+          "devign",
+          "security_audit"
+        ],
+        "confidence": 1.0,
+        "description": "Command injection: unsanitized input passed to system()"
+      }
+    ],
+    "metadata": {
+      "source": "devign",
+      "vulnerability_type": "command_injection",
+      "cwe": "CWE-78"
+    }
+  },
+  {
+    "id": "devign_vuln_4",
+    "code_snippet": "\nint* allocate_array(int size) {\n    int *arr = (int*)malloc(size * sizeof(int));\n    for (int i = 0; i < size; i++) {\n        arr[i] = 0;\n    }\n    return arr;\n}\n",
+    "language": "c",
+    "ground_truth_errors": [
+      {
+        "type": "logic_error",
+        "severity": "high",
+        "location": {
+          "file_path": "allocate_array.c",
+          "line_start": 2,
+          "line_end": 2,
+          "column_start": 4,
+          "column_end": 45
+        },
+        "verified_by": [
+          "devign",
+          "static_analysis"
+        ],
+        "confidence": 1.0,
+        "description": "Missing null check after malloc, potential null pointer dereference"
+      }
+    ],
+    "metadata": {
+      "source": "devign",
+      "vulnerability_type": "null_pointer_dereference",
+      "cwe": "CWE-476"
+    }
+  }
+]

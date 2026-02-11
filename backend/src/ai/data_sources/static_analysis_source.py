@@ -8,6 +8,7 @@ Uses ensemble voting to ensure high-quality ground truth labels.
 
 import json
 import logging
+import os
 import subprocess
 import tempfile
 import uuid
@@ -274,20 +275,148 @@ class StaticAnalysisSource:
         """
         Get list of projects to scan.
         
-        This is a placeholder that returns an empty list. In a real implementation,
-        this would fetch projects from a repository, local directory, or database.
+        Scans from environment variable PROJECTS_DIR or creates sample projects.
         
         Returns:
             List of project paths
         """
-        # TODO: Implement project discovery
-        # Options:
-        # 1. Scan a directory of open source projects
-        # 2. Clone popular GitHub repositories
-        # 3. Use projects from a database
-        # 4. Accept project paths as configuration
+        import os
         
-        return []
+        # Check environment variable
+        projects_dir_str = os.getenv('PROJECTS_DIR', './data/sample_projects')
+        projects_dir = Path(projects_dir_str)
+        
+        # Create sample projects if directory doesn't exist
+        if not projects_dir.exists():
+            logger.info(f"Creating sample projects in {projects_dir}")
+            self._create_sample_projects(projects_dir)
+        
+        # Find all project directories
+        projects = []
+        if projects_dir.exists():
+            for item in projects_dir.iterdir():
+                if item.is_dir():
+                    # Check if it's a valid project (has code files)
+                    code_files = self._find_code_files(item)
+                    if code_files:
+                        projects.append(item)
+        
+        logger.info(f"Found {len(projects)} projects to scan in {projects_dir}")
+        return projects[:10]  # Limit to 10 projects to avoid long collection times
+    
+    def _create_sample_projects(self, base_dir: Path) -> None:
+        """
+        Create sample projects with intentional errors for testing.
+        
+        Args:
+            base_dir: Base directory to create projects in
+        """
+        base_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Sample Python project with errors
+        python_project = base_dir / "sample_python"
+        python_project.mkdir(exist_ok=True)
+        
+        (python_project / "main.py").write_text("""
+# Sample Python code with intentional errors
+
+def calculate_average(numbers):
+    # Error: Division by zero if list is empty
+    return sum(numbers) / len(numbers)
+
+def process_data(data):
+    # Error: Undefined variable
+    result = undefined_variable + data
+    return result
+
+def unsafe_eval(user_input):
+    # Security vulnerability: eval
+    return eval(user_input)
+
+class DataProcessor:
+    def __init__(self):
+        self.data = []
+    
+    def add_item(self, item):
+        # Error: Unused variable
+        temp = item * 2
+        self.data.append(item)
+    
+    def get_item(self, index):
+        # Error: No bounds checking
+        return self.data[index]
+
+# Error: Hardcoded credentials
+API_KEY = "sk_live_1234567890"
+PASSWORD = "admin123"
+
+# Error: SQL injection vulnerability
+def get_user(user_id):
+    query = "SELECT * FROM users WHERE id = " + user_id
+    return query
+""")
+        
+        # Sample JavaScript project with errors
+        js_project = base_dir / "sample_javascript"
+        js_project.mkdir(exist_ok=True)
+        
+        (js_project / "app.js").write_text("""
+// Sample JavaScript code with intentional errors
+
+function calculateTotal(items) {
+  // Error: Using == instead of ===
+  if (items == null) {
+    return 0;
+  }
+  
+  let total = 0;
+  // Error: No bounds checking
+  for (let i = 0; i <= items.length; i++) {
+    total += items[i];
+  }
+  return total;
+}
+
+function processUser(user) {
+  // Error: Undefined variable
+  console.log(undefinedVariable);
+  
+  // Error: eval usage (security)
+  eval(user.code);
+  
+  return user;
+}
+
+// Error: Unused variable
+const unusedVar = 42;
+
+// Error: Comparison with itself
+function checkValue(x) {
+  if (x === x) {
+    return true;
+  }
+}
+
+// Error: Hardcoded credentials
+const API_KEY = "sk_live_abcdef123456";
+const PASSWORD = "password123";
+
+// Error: No error handling
+function riskyOperation() {
+  const data = JSON.parse(userInput);
+  return data.value;
+}
+
+// Error: Infinite loop potential
+function waitForCondition() {
+  while (true) {
+    // No break condition
+    doSomething();
+  }
+}
+""")
+        
+        logger.info(f"Created sample projects in {base_dir}")
     
     def _scan_project(self, project_path: Path) -> List[TrainingExample]:
         """

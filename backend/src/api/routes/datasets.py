@@ -11,7 +11,7 @@ Validates: Requirements 8.1, 8.5
 """
 
 import logging
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -44,6 +44,41 @@ def get_dataset_service() -> DatasetService:
 
 
 # Request/Response Models
+
+class DatasetStatsAPIResponse(BaseModel):
+    """API response for dataset statistics (matches frontend expectations)."""
+    
+    total_samples: int = Field(..., ge=0, description="Total number of samples")
+    quality_score: float = Field(..., ge=0.0, le=1.0, description="Quality score")
+    last_updated: str = Field(..., description="Last update timestamp")
+    samples_by_type: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Count of samples per error type"
+    )
+    samples_by_source: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Count of samples per source"
+    )
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "total_samples": 150000,
+                "quality_score": 0.92,
+                "last_updated": "2024-02-09T10:00:00Z",
+                "samples_by_type": {
+                    "syntax_error": 45000,
+                    "semantic_error": 30000,
+                    "security_vulnerability": 25000
+                },
+                "samples_by_source": {
+                    "github": 80000,
+                    "cve_database": 25000,
+                    "static_analysis": 30000
+                }
+            }
+        }
+
 
 class DataCollectionRequest(BaseModel):
     """Request to start data collection."""
@@ -164,24 +199,23 @@ class ValidationResponse(BaseModel):
 
 @router.get(
     "/stats",
-    response_model=DatasetStatsResponse,
+    response_model=DatasetStatsAPIResponse,
     summary="Get dataset statistics",
     description="Get comprehensive statistics about the training dataset"
 )
-async def get_dataset_stats() -> DatasetStatsResponse:
+async def get_dataset_stats() -> DatasetStatsAPIResponse:
     """
     Get dataset statistics.
     
     Returns comprehensive statistics including:
-    - Total number of examples and errors
-    - Distribution by language, error type, and severity
-    - Synthetic data ratio
+    - Total number of samples
     - Quality score
+    - Distribution by error type and source
     
     Validates: Requirement 8.5
     
     Returns:
-        DatasetStatsResponse: Dataset statistics
+        DatasetStatsAPIResponse: Dataset statistics
     
     Example:
         ```
@@ -189,11 +223,11 @@ async def get_dataset_stats() -> DatasetStatsResponse:
         
         Response:
         {
-            "statistics": {
-                "total_examples": 50000,
-                "total_errors": 75000,
-                "quality_score": 0.92
-            }
+            "total_samples": 150000,
+            "quality_score": 0.92,
+            "last_updated": "2024-02-09T10:00:00Z",
+            "samples_by_type": {...},
+            "samples_by_source": {...}
         }
         ```
     """
@@ -207,10 +241,29 @@ async def get_dataset_stats() -> DatasetStatsResponse:
             f"Dataset statistics retrieved: {stats.total_examples} examples"
         )
         
-        return DatasetStatsResponse(statistics=stats)
+        # Transform internal stats to API response format
+        from datetime import datetime
+        
+        # Map error types to samples_by_type
+        samples_by_type = stats.errors_by_type
+        
+        # Get samples_by_source from dataset manager stats
+        service = get_dataset_service()
+        samples_by_source = dict(service.dataset_manager.stats['by_source'])
+        
+        response = DatasetStatsAPIResponse(
+            total_samples=stats.total_examples,
+            quality_score=stats.quality_score,
+            last_updated=datetime.utcnow().isoformat() + "Z",
+            samples_by_type=samples_by_type,
+            samples_by_source=samples_by_source
+        )
+        
+        logger.info(f"Response created successfully: {response}")
+        return response
         
     except Exception as e:
-        logger.error(f"Failed to get dataset statistics: {e}")
+        logger.error(f"Failed to get dataset statistics: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get dataset statistics: {str(e)}"

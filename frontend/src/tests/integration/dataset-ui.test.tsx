@@ -16,7 +16,6 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import axios from 'axios'
 
 // Import components
 import { TrainingDashboard } from '@/pages/TrainingDashboard'
@@ -105,28 +104,25 @@ const mockDatasetStats = {
 // Mock data sources
 const mockDataSources = [
   {
-    id: 'src_1',
     name: 'GitHub',
     type: 'github',
-    status: 'active',
+    status: 'active' as const,
     last_updated: '2024-02-09T09:00:00Z',
     samples_collected: 80000,
     error_rate: 0.05
   },
   {
-    id: 'src_2',
     name: 'CVE Database',
     type: 'cve',
-    status: 'active',
+    status: 'active' as const,
     last_updated: '2024-02-08T15:00:00Z',
     samples_collected: 25000,
     error_rate: 0.02
   },
   {
-    id: 'src_3',
     name: 'Static Analysis',
     type: 'static_analysis',
-    status: 'active',
+    status: 'active' as const,
     last_updated: '2024-02-09T08:00:00Z',
     samples_collected: 30000,
     error_rate: 0.03
@@ -257,6 +253,8 @@ describe('Dataset Tab in ModelConfiguration', () => {
       false_positive_rate: 0.18,
       vram_usage_gb: 6.5,
       inference_time_ms: 150,
+      is_active: true,
+      is_production: true,
       created_at: '2024-01-01T00:00:00Z'
     })
     vi.mocked(modelsApi.getModelVersions).mockResolvedValue([])

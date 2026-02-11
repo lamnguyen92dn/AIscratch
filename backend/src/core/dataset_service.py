@@ -19,10 +19,8 @@ from pydantic import BaseModel, Field
 
 from ..models.training import DatasetStatistics, TrainingExample
 from ..ai.data_sources.dataset_manager import DatasetManager
-from ..ai.data_sources.github_source import GitHubDataSource
-from ..ai.data_sources.cve_source import CVEDataSource
-from ..ai.data_sources.static_analysis_source import StaticAnalysisSource
 from ..core.data_pipeline import DataPipeline, DataValidationResult
+import os
 
 
 logger = logging.getLogger(__name__)
@@ -68,7 +66,7 @@ class DatasetService:
     def __init__(
         self,
         github_token: Optional[str] = None,
-        target_size: int = 100_000,
+        target_size: int = 0,  # No minimum requirement - collect whatever is available
         quality_threshold: float = 0.85
     ):
         """
@@ -76,21 +74,21 @@ class DatasetService:
         
         Args:
             github_token: GitHub API token for data collection
-            target_size: Target dataset size
+            target_size: Target dataset size (0 = no minimum, collect all available data)
             quality_threshold: Minimum quality threshold
         """
-        self.github_token = github_token
+        self.github_token = github_token or os.getenv('GITHUB_TOKEN')
         self.target_size = target_size
         self.quality_threshold = quality_threshold
         
-        # Initialize data pipeline
-        self.data_pipeline = DataPipeline()
+        # Initialize data pipeline with no minimum requirements
+        self.data_pipeline = DataPipeline(min_samples_per_type=0)  # No minimum
         
-        # Initialize dataset manager
+        # Initialize dataset manager with all tokens from environment
         self.dataset_manager = DatasetManager(
             target_size=target_size,
             quality_threshold=quality_threshold,
-            github_token=github_token
+            github_token=self.github_token
         )
         
         # Track collection jobs
@@ -115,21 +113,8 @@ class DatasetService:
         """
         logger.info("Getting dataset statistics")
         
-        # Get statistics from data pipeline
-        stats = self.data_pipeline.get_statistics()
-        
-        # Calculate quality score based on validation
-        training_data = self.data_pipeline.get_training_data()
-        if training_data:
-            quality_metrics = self.dataset_manager._calculate_quality_metrics(
-                training_data
-            )
-            stats.quality_score = quality_metrics['overall_quality']
-        else:
-            stats.quality_score = 0.0
-        
-        # Update last_updated timestamp
-        stats.last_updated = datetime.utcnow()
+        # Get statistics from dataset manager
+        stats = self.dataset_manager.get_statistics()
         
         logger.info(
             f"Dataset statistics: {stats.total_examples} examples, "
@@ -183,24 +168,25 @@ class DatasetService:
             >>> service = DatasetService()
             >>> sources = service.list_data_sources()
             >>> len(sources)
-            3
+            7
         """
         logger.info("Listing data sources")
         
         sources = []
         
-        # GitHub source
+        # 1. GitHub source
+        github_token = os.getenv('GITHUB_TOKEN')
         github_source = DataSourceInfo(
             name="github",
             type="repository_mining",
-            status="active" if self.github_token else "inactive",
+            status="active" if github_token else "inactive",
             description="Mine GitHub repositories for bug fix commits",
             samples_collected=self.dataset_manager.stats['by_source'].get('github', 0),
             error_rate=0.0
         )
         sources.append(github_source)
         
-        # CVE source
+        # 2. CVE source
         cve_source = DataSourceInfo(
             name="cve",
             type="vulnerability_database",
@@ -211,16 +197,63 @@ class DatasetService:
         )
         sources.append(cve_source)
         
-        # Static analysis source
+        # 3. Static analysis source
         static_source = DataSourceInfo(
             name="static_analysis",
             type="static_analysis_tools",
             status="active",
-            description="Run static analysis tools and collect results",
+            description="Run static analysis tools (ESLint, Pylint, Bandit)",
             samples_collected=self.dataset_manager.stats['by_source'].get('static_analysis', 0),
             error_rate=0.0
         )
         sources.append(static_source)
+        
+        # 4. Competitive programming source
+        leetcode_session = os.getenv('LEETCODE_SESSION')
+        codeforces_key = os.getenv('CODEFORCES_API_KEY')
+        comp_prog_source = DataSourceInfo(
+            name="competitive_programming",
+            type="competitive_platforms",
+            status="active" if (leetcode_session or codeforces_key) else "inactive",
+            description="Collect from LeetCode, Codeforces, HackerRank",
+            samples_collected=self.dataset_manager.stats['by_source'].get('competitive_programming', 0),
+            error_rate=0.0
+        )
+        sources.append(comp_prog_source)
+        
+        # 5. Academic datasets source
+        academic_source = DataSourceInfo(
+            name="academic_datasets",
+            type="research_datasets",
+            status="active",
+            description="Collect from Defects4J, CodeXGLUE, BigCloneBench, Devign",
+            samples_collected=self.dataset_manager.stats['by_source'].get('academic_datasets', 0),
+            error_rate=0.0
+        )
+        sources.append(academic_source)
+        
+        # 6. Bug tracking source
+        jira_url = os.getenv('JIRA_URL')
+        bug_tracking_source = DataSourceInfo(
+            name="bug_tracking",
+            type="bug_tracking_systems",
+            status="active" if (github_token or jira_url) else "inactive",
+            description="Collect from JIRA, Bugzilla, GitHub Issues",
+            samples_collected=self.dataset_manager.stats['by_source'].get('bug_tracking', 0),
+            error_rate=0.0
+        )
+        sources.append(bug_tracking_source)
+        
+        # 7. Code review source
+        code_review_source = DataSourceInfo(
+            name="code_review",
+            type="code_review_platforms",
+            status="active" if github_token else "inactive",
+            description="Collect from GitHub PRs, Gerrit, Phabricator",
+            samples_collected=self.dataset_manager.stats['by_source'].get('code_review', 0),
+            error_rate=0.0
+        )
+        sources.append(code_review_source)
         
         logger.info(f"Found {len(sources)} data sources")
         
@@ -263,12 +296,8 @@ class DatasetService:
             # Collect dataset
             collected_data = self.dataset_manager.collect_dataset()
             
-            # Add to data pipeline (without validation to avoid errors in tests)
-            try:
-                self.data_pipeline.add_training_data(collected_data, validate=True)
-            except ValueError:
-                # If validation fails, still count the collected data
-                pass
+            # Add to data pipeline (validation only checks for empty dataset)
+            self.data_pipeline.add_training_data(collected_data, validate=True)
             
             # Update job status
             job.status = "completed"

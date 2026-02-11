@@ -5,17 +5,16 @@ import type { DatasetStats, DataSource, ApiResponse } from '@/types'
  * Get dataset statistics
  */
 export const getDatasetStats = async (): Promise<DatasetStats> => {
-  const response = await apiClient.get<ApiResponse<DatasetStats>>(
-    '/datasets/stats'
-  )
-  return response.data.data
+  const response = await apiClient.get<DatasetStats>('/datasets/stats')
+  return response.data
 }
 
 /**
  * Start data collection
  */
 export const collectData = async (sources?: string[]): Promise<void> => {
-  await apiClient.post('/datasets/collect', { sources })
+  // Increase timeout to 5 minutes for data collection
+  await apiClient.post('/datasets/collect', { sources }, { timeout: 300000 })
 }
 
 /**

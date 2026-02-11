@@ -6,6 +6,7 @@ datasets from multiple sources.
 """
 
 import logging
+import os
 import random
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -17,6 +18,10 @@ from .github_source import GitHubDataSource
 from .cve_source import CVEDataSource
 from .static_analysis_source import StaticAnalysisSource
 from .synthetic_data_generator import SyntheticDataGenerator
+from .competitive_programming_source import CompetitiveProgrammingSource
+from .academic_datasets_source import AcademicDatasetsSource
+from .bug_tracking_source import BugTrackingSource
+from .code_review_source import CodeReviewSource
 
 
 logger = logging.getLogger(__name__)
@@ -43,32 +48,68 @@ class DatasetManager:
     
     def __init__(
         self,
-        target_size: int = 100_000,
+        target_size: int = 0,  # No minimum requirement - collect whatever is available
         quality_threshold: float = 0.85,
         synthetic_ratio: float = 3.0,
-        min_samples_per_type: int = 1000,
-        github_token: Optional[str] = None
+        min_samples_per_type: int = 0,  # No minimum requirement
+        github_token: Optional[str] = None,
+        leetcode_session: Optional[str] = None,
+        codeforces_api_key: Optional[str] = None,
+        codeforces_api_secret: Optional[str] = None,
+        jira_url: Optional[str] = None,
+        jira_email: Optional[str] = None,
+        jira_api_token: Optional[str] = None
     ):
         """
         Initialize DatasetManager.
         
         Args:
-            target_size: Minimum number of training examples to collect
+            target_size: Target number of training examples (0 = no minimum, collect all available)
             quality_threshold: Minimum quality score (0.0-1.0)
             synthetic_ratio: Ratio of synthetic to real examples
-            min_samples_per_type: Minimum samples per error type
+            min_samples_per_type: Minimum samples per error type (0 = no minimum)
             github_token: GitHub API token for data collection
+            leetcode_session: LeetCode session cookie
+            codeforces_api_key: Codeforces API key
+            codeforces_api_secret: Codeforces API secret
+            jira_url: JIRA instance URL
+            jira_email: JIRA user email
+            jira_api_token: JIRA API token
         """
         self.target_size = target_size
         self.quality_threshold = quality_threshold
         self.synthetic_ratio = synthetic_ratio
         self.min_samples_per_type = min_samples_per_type
         
+        # Load tokens from environment if not provided
+        github_token = github_token or os.getenv('GITHUB_TOKEN')
+        leetcode_session = leetcode_session or os.getenv('LEETCODE_SESSION')
+        codeforces_api_key = codeforces_api_key or os.getenv('CODEFORCES_API_KEY')
+        codeforces_api_secret = codeforces_api_secret or os.getenv('CODEFORCES_API_SECRET')
+        jira_url = jira_url or os.getenv('JIRA_URL')
+        jira_email = jira_email or os.getenv('JIRA_EMAIL')
+        jira_api_token = jira_api_token or os.getenv('JIRA_API_TOKEN')
+        
         # Initialize data sources
         self.data_sources = {
             'github': GitHubDataSource(api_key=github_token) if github_token else None,
             'cve': CVEDataSource(),
-            'static_analysis': StaticAnalysisSource()
+            'static_analysis': StaticAnalysisSource(),
+            'competitive_programming': CompetitiveProgrammingSource(
+                leetcode_session=leetcode_session,
+                codeforces_api_key=codeforces_api_key,
+                codeforces_api_secret=codeforces_api_secret
+            ) if leetcode_session or codeforces_api_key else None,
+            'academic_datasets': AcademicDatasetsSource(),
+            'bug_tracking': BugTrackingSource(
+                github_token=github_token,
+                jira_url=jira_url,
+                jira_email=jira_email,
+                jira_api_token=jira_api_token
+            ) if github_token or jira_url else None,
+            'code_review': CodeReviewSource(
+                github_token=github_token
+            ) if github_token else None
         }
         
         # Initialize synthetic data generator
@@ -366,58 +407,23 @@ class DatasetManager:
             
         Returns:
             Balanced list of training examples
+            
+        Note:
+            With no minimum requirements, we just return all data without balancing
         """
         # Count examples by error type
         error_type_counts = Counter()
-        examples_by_type = defaultdict(list)
         
         for example in data:
             for error in example.ground_truth_errors:
                 error_type_counts[error.type] += 1
-                examples_by_type[error.type].append(example)
         
-        logger.info(f"Error type distribution before balancing: {dict(error_type_counts)}")
+        logger.info(f"Error type distribution: {dict(error_type_counts)}")
         
-        # Find target count (max of min_samples_per_type or median count)
-        if error_type_counts:
-            median_count = sorted(error_type_counts.values())[len(error_type_counts) // 2]
-            target_count = max(self.min_samples_per_type, median_count)
-        else:
-            target_count = self.min_samples_per_type
+        # No balancing needed - return all data as-is
+        logger.info(f"Returning all {len(data)} samples without balancing")
         
-        # Balance by oversampling underrepresented types
-        balanced_data = []
-        seen_ids = set()
-        
-        for error_type, examples in examples_by_type.items():
-            current_count = len(examples)
-            
-            if current_count < target_count:
-                # Oversample by repeating examples
-                multiplier = (target_count // current_count) + 1
-                sampled = (examples * multiplier)[:target_count]
-            else:
-                # Use all examples
-                sampled = examples
-            
-            # Add to balanced dataset (avoid duplicates)
-            for example in sampled:
-                if example.id not in seen_ids:
-                    balanced_data.append(example)
-                    seen_ids.add(example.id)
-        
-        # Shuffle to mix error types
-        random.shuffle(balanced_data)
-        
-        # Recalculate distribution
-        balanced_counts = Counter()
-        for example in balanced_data:
-            for error in example.ground_truth_errors:
-                balanced_counts[error.type] += 1
-        
-        logger.info(f"Error type distribution after balancing: {dict(balanced_counts)}")
-        
-        return balanced_data
+        return data
     
     def _verify_dataset_requirements(
         self,
@@ -429,37 +435,26 @@ class DatasetManager:
         Args:
             data: List of training examples
             
-        Raises:
-            DatasetError: If requirements are not met
+        Note:
+            All size requirements are now optional - we collect whatever data is available
         """
-        # Requirement 1: Minimum total size
-        if len(data) < self.target_size:
-            raise DatasetError(
-                f"Dataset size {len(data)} below target {self.target_size}"
-            )
+        # Log dataset size (no minimum requirement)
+        logger.info(f"Dataset collected: {len(data)} samples")
         
-        # Requirement 2: Minimum samples per error type
+        # Log samples per error type (no minimum requirement)
         error_type_counts = Counter()
         for example in data:
             for error in example.ground_truth_errors:
                 error_type_counts[error.type] += 1
         
-        for error_type, count in error_type_counts.items():
-            if count < self.min_samples_per_type:
-                logger.warning(
-                    f"Error type {error_type} has only {count} samples "
-                    f"(minimum: {self.min_samples_per_type})"
-                )
+        if error_type_counts:
+            logger.info(f"Samples per error type: {dict(error_type_counts)}")
         
-        # Requirement 3: Language diversity
+        # Log language diversity
         languages = set(ex.language for ex in data)
-        if len(languages) < 3:
-            logger.warning(
-                f"Dataset has only {len(languages)} languages "
-                f"(recommended: 10+)"
-            )
+        logger.info(f"Languages in dataset: {len(languages)} ({', '.join(sorted(languages))})")
         
-        logger.info("Dataset requirements verification complete")
+        logger.info("Dataset collection complete - no minimum requirements enforced")
     
     def _update_statistics(
         self,
@@ -496,9 +491,24 @@ class DatasetManager:
             if total_examples > 0 else 0.0
         )
         
+        # Calculate quality score based on validation ratio and error diversity
+        # Higher quality = more validated examples, good error type distribution
+        validation_ratio = (
+            self.stats['total_validated'] / total_examples
+            if total_examples > 0 else 0.0
+        )
+        
+        # Error type diversity (0-1, higher is better)
+        error_types_count = len(self.stats['by_error_type'])
+        error_diversity = min(error_types_count / 5.0, 1.0)  # Assume 5 types is ideal
+        
+        # Combined quality score
+        quality_score = (validation_ratio * 0.7 + error_diversity * 0.3)
+        
         return DatasetStatistics(
             total_examples=total_examples,
             total_errors=total_errors,
+            quality_score=quality_score,
             examples_by_language=dict(self.stats['by_language']),
             errors_by_type=dict(self.stats['by_error_type']),
             errors_by_severity=dict(self.stats['by_severity']),

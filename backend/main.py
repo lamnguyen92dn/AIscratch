@@ -57,12 +57,33 @@ async def lifespan(app: FastAPI):
     await training_worker.start()
     
     logger.info("Training worker started")
+    
+    # Initialize and start scheduler service
+    from src.core.dataset_service import DatasetService
+    from src.core.scheduler_service import SchedulerService
+    from src.api.routes import schedules
+    
+    logger.info("Initializing scheduler service...")
+    dataset_service = DatasetService()
+    scheduler_service = SchedulerService(dataset_service)
+    
+    # Set scheduler service for API routes
+    schedules.set_scheduler_service(scheduler_service)
+    
+    # Start scheduler
+    scheduler_service.start()
+    logger.info("Scheduler service started")
+    
     logger.info("✓ AI Code Analyzer API started successfully")
     
     yield
     
     # Shutdown
     logger.info("Shutting down AI Code Analyzer API...")
+    
+    # Stop scheduler service
+    scheduler_service.shutdown(wait=True)
+    logger.info("Scheduler service stopped")
     
     # Stop training worker
     await training_worker.stop()
@@ -99,7 +120,7 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Include routers
-from src.api.routes import projects, analysis, websocket, reports, settings, models, statistics, training, datasets
+from src.api.routes import projects, analysis, websocket, reports, settings, models, statistics, training, datasets, schedules
 
 app.include_router(projects.router)
 app.include_router(analysis.router)
@@ -110,6 +131,7 @@ app.include_router(models.router)
 app.include_router(statistics.router)
 app.include_router(training.router)
 app.include_router(datasets.router)
+app.include_router(schedules.router)
 
 
 @app.get("/")

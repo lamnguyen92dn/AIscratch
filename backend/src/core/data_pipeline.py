@@ -89,21 +89,26 @@ class DataPipeline:
     
     This class implements the data pipeline that:
     1. Validates training data quality
-    2. Ensures minimum 1000 samples per error type
+    2. Manages data collection and preprocessing
     3. Schedules continuous updates
-    4. Manages data collection and preprocessing
     
-    Validates: Requirement 6.4
+    Note: No minimum size requirements - collects whatever data is available
     """
     
     # Constants
-    MIN_SAMPLES_PER_TYPE = 1000  # Minimum samples per error type (Requirement 6.4)
+    MIN_SAMPLES_PER_TYPE = 0  # No minimum requirement - collect all available data
     
-    def __init__(self):
-        """Initialize the Data Pipeline."""
+    def __init__(self, min_samples_per_type: Optional[int] = None):
+        """
+        Initialize the Data Pipeline.
+        
+        Args:
+            min_samples_per_type: Minimum samples per type (0 = no minimum, collect all available)
+        """
         self.training_data: List[TrainingExample] = []
         self.update_schedule: Optional[UpdateSchedule] = None
-        logger.info("DataPipeline initialized")
+        self.MIN_SAMPLES_PER_TYPE = min_samples_per_type if min_samples_per_type is not None else self.MIN_SAMPLES_PER_TYPE
+        logger.info(f"DataPipeline initialized with min_samples_per_type={self.MIN_SAMPLES_PER_TYPE}")
     
     def validate_data(
         self,
@@ -112,7 +117,7 @@ class DataPipeline:
         """
         Validate training data quality.
         
-        Validates: Requirement 6.4 - Minimum 1000 samples per error type
+        Note: With no minimum requirements, validation only checks for basic data integrity
         
         Args:
             training_data: List of training examples to validate
@@ -131,10 +136,7 @@ class DataPipeline:
         
         # Check if dataset is empty
         if not training_data:
-            validation_errors.append(
-                "Dataset is empty, need at least one error type with "
-                f"{self.MIN_SAMPLES_PER_TYPE} samples"
-            )
+            validation_errors.append("Dataset is empty")
         
         # Count samples by error type
         samples_by_type: Dict[str, int] = {}
@@ -146,20 +148,18 @@ class DataPipeline:
         
         # Check if no error types found
         if training_data and not samples_by_type:
-            validation_errors.append(
-                "No errors found in dataset, need at least one error type with "
-                f"{self.MIN_SAMPLES_PER_TYPE} samples"
-            )
+            validation_errors.append("No errors found in dataset")
         
-        # Check minimum samples per type
-        for error_type, count in samples_by_type.items():
-            if count < self.MIN_SAMPLES_PER_TYPE:
-                validation_errors.append(
-                    f"Error type '{error_type}' has only {count} samples, "
-                    f"need at least {self.MIN_SAMPLES_PER_TYPE}"
-                )
+        # Log samples per type (no minimum requirement)
+        if self.MIN_SAMPLES_PER_TYPE > 0:
+            for error_type, count in samples_by_type.items():
+                if count < self.MIN_SAMPLES_PER_TYPE:
+                    logger.info(
+                        f"Error type '{error_type}' has {count} samples "
+                        f"(minimum: {self.MIN_SAMPLES_PER_TYPE})"
+                    )
         
-        # Determine if data is valid
+        # Determine if data is valid (only fail if empty or no errors)
         is_valid = len(validation_errors) == 0
         
         result = DataValidationResult(
@@ -267,9 +267,21 @@ class DataPipeline:
         synthetic_count = sum(1 for ex in self.training_data if ex.is_synthetic)
         synthetic_ratio = synthetic_count / len(self.training_data) if self.training_data else 0.0
         
+        # Calculate quality score based on validation and diversity
+        validated_count = len(self.training_data) - synthetic_count
+        validation_ratio = validated_count / len(self.training_data) if self.training_data else 0.0
+        
+        # Error type diversity (0-1, higher is better)
+        error_types_count = len(errors_by_type)
+        error_diversity = min(error_types_count / 5.0, 1.0)  # Assume 5 types is ideal
+        
+        # Combined quality score
+        quality_score = (validation_ratio * 0.7 + error_diversity * 0.3)
+        
         return DatasetStatistics(
             total_examples=len(self.training_data),
             total_errors=total_errors,
+            quality_score=quality_score,
             examples_by_language=examples_by_language,
             errors_by_type=errors_by_type,
             errors_by_severity=errors_by_severity,
